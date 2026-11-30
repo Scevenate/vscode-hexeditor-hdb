@@ -3,10 +3,12 @@
  *--------------------------------------------------------*/
 
 import { expect } from "chai";
+import * as vscode from "vscode";
 import { HexDocumentEditOp, HexDocumentModel } from "../../shared/hexDocumentModel";
 import { SearchResult } from "../../shared/protocol";
 import { HexDocument } from "../hexDocument";
 import { ISearchRequest, LiteralSearchRequest, RegexSearchRequest } from "../searchRequest";
+import { TagStore } from "../tagStore";
 import { getTestFileAccessor } from "./util";
 
 describe("searchRequest", async () => {
@@ -52,6 +54,7 @@ Lorem ad ullamco ad deserunt voluptate ullamco et in commodo et exercitation dui
 			}),
 			false,
 			0,
+			TagStore.inMemory(vscode.Uri.parse("test://searchRequest")),
 		);
 
 	it("searches for literal", async () => {

@@ -24,6 +24,11 @@
 	color: var(--vscode-tab-unfocusedInactiveForeground);
 }
 
+.data-cell-tag {
+	background: color-mix(in srgb, var(--tag-color) 35%, transparent);
+	box-shadow: inset 0 -1px 0 0 var(--tag-color);
+}
+
 .data-cell-hovered {
 	background: var(--vscode-editor-hoverHighlightBackground);
 }

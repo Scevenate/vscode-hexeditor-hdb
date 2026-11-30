@@ -1,37 +1,17 @@
-A custom editor extension for Visual Studio Code which provides a hex editor for viewing and manipulating files in their raw hexadecimal representation.
+A handy hex editor supporting basic reverse engineering within VS code. Doesn't anyone actually use their hex editor? Can't we just have some basic functionalities?
 
-## Features
+RMB to tag hex segments, add color and captions (hover). Database is stored in place in a `.hdb` file next to it.
 
-- Opening files as hex
-- A data inspector for viewing the hex values as various different data types
-- Editing with undo, redo, copy, and paste support
-- Find and replace
+## Regarding this project
 
-![User opens a text file named release.txt and switches to the hex editor via command palette. The user then navigates and edits the document](https://raw.githubusercontent.com/microsoft/vscode-hexeditor/main/hex-editor.gif)
+This extension is vibe-coded. It is built with VS code architecture in mind, so it should be reasonably stable.
 
-## How to Use
+My part is released into the public domain. Unless otherwise stated, this also applies to other contributors of this plugin.
 
-There are three ways to open a file in the hex editor:
+I drew the icon. This is licensed under CC BY 4.0.
 
-1. Right click a file -> Open With -> Hex Editor
-2. Trigger the command palette (<kbd>F1</kbd>) -> Open File using Hex Editor
-3. Trigger the command palette (<kbd>F1</kbd>) -> Reopen With -> Hex Editor
+New features may come if I found the hex editor still lacks other basic stuff.
 
-The hex editor can be set as the default editor for certain file types by using the `workbench.editorAssociations` setting. For example, this would associate all files with extensions `.hex` and `.ini` to use the hex editor by default:
+## Credits
 
-```json
-"workbench.editorAssociations": {
-    "*.hex": "hexEditor.hexedit",
-    "*.ini": "hexEditor.hexedit"
-},
-```
-
-## Configuring the Data Inspector
-
-By default, the data inspector is shown just to the right of the data grid (or decoded text if enabled), but it can be configured (via the `hexeditor.inspectorType` setting) to instead show up while hovering over a data cell.
-
-Another option is to give the data inspector a dedicated activity bar entry on the left (by setting `hexeditor.inspectorType` to `sidebar`) that appears when the hex editor is opened, causing the explorer or whatever sidebar you had opened to be hidden. If preferred, the hex editor view can be dragged into another view by dragging the ⬡ icon onto one of the other views. This can be used in combination with the `hexeditor.dataInspector.autoReveal` setting to avoid revealing the sidebar containing the data inspector altogether.
-
-## Known Issues
-
-To track existing issues or report a new one, please visit the GitHub Issues page at https://github.com/microsoft/vscode-hexeditor/issues
+[This older extension](https://github.com/ipg0/vscode-hexeditor) is used as a reference (but he didn't add a new license, so I'll credit him here).

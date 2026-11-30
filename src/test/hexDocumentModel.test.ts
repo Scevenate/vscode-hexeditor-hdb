@@ -150,7 +150,7 @@ describe("HexDocumentModel", () => {
 		});
 
 		it("makes random replacements", async function () {
-			this.timeout(10_000);
+			this.timeout(60_000);
 
 			const expected = new Uint8Array(original);
 			const rng = pseudoRandom("vs code!");

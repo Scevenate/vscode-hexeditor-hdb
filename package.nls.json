@@ -1,6 +1,6 @@
 {
-	"name": "Hex Editor",
-	"description": "Allows viewing and editing files in a hex editor",
+	"name": "Hex Editor with Markers",
+	"description": "Hex editor with basic markers and debug database",
 
 	"hexeditor.inspectorType": "Where the data inspector should be shown in the hex editor.",
 	"hexeditor.maxFileSize": "The max file size (in MB) that the editor will try to open before warning you.",
@@ -18,5 +18,8 @@
 	"hexEditor.copyOffsetAsDec": "Copy Offset as Decimal",
 	"hexEditor.copyOffsetAsHex": "Copy Offset as Hex",
 	"hexEditor.compareSelected": "Compare Selected in HexEditor (Experimental)",
+	"hexEditor.addTag": "Add Tag to Selection",
+	"hexEditor.removeTag": "Remove Tag at Selection",
+	"hexEditor.goToTag": "Go To Tag",
 	"dataInspectorView": "Data Inspector"
 }

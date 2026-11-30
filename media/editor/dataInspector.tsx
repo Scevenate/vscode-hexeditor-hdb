@@ -1,14 +1,15 @@
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { useRecoilValue } from "recoil";
-import { Endianness } from "../../shared/protocol";
+import { Endianness, MessageType } from "../../shared/protocol";
+import { findTagAt, TagColorPalette } from "../../shared/tags";
 import { FocusedElement, getDataCellElement, useDisplayContext } from "./dataDisplayContext";
 import _style from "./dataInspector.css";
 import { inspectableTypes } from "./dataInspectorProperties";
 import { useFileBytes, usePersistedState } from "./hooks";
 import * as select from "./state";
 import { strings } from "./strings";
-import { throwOnUndefinedAccessInDev } from "./util";
-import { VsTooltipPopover } from "./vscodeUi";
+import { clsx, throwOnUndefinedAccessInDev } from "./util";
+import { VsTextField, VsTooltipPopover } from "./vscodeUi";
 
 const style = throwOnUndefinedAccessInDev(_style);
 
@@ -73,7 +74,7 @@ export const DataInspectorAside: React.FC<{ onInspecting?(isInspecting: boolean)
 
 	return (
 		<Suspense fallback={null}>
-			<InspectorContents columns={2} offset={inspected.byte} />
+			<InspectorContents columns={2} offset={inspected.byte} editable />
 		</Suspense>
 	);
 };
@@ -84,7 +85,8 @@ const lookahead = 16;
 const InspectorContents: React.FC<{
 	offset: number;
 	columns: number;
-}> = ({ offset, columns }) => {
+	editable?: boolean;
+}> = ({ offset, columns, editable }) => {
 	const defaultEndianness = useRecoilValue(select.editorSettings).defaultEndianness;
 	const [endianness, setEndianness] = usePersistedState("endianness", defaultEndianness);
 	const target = useFileBytes(offset, lookahead);
@@ -107,8 +109,83 @@ const InspectorContents: React.FC<{
 					</React.Fragment>
 				))}
 			</dl>
+			{editable && <TagEditor offset={offset} />}
 			<EndiannessToggle endianness={endianness} setEndianness={setEndianness} />
 		</>
+	);
+};
+
+/**
+ * Inline editor for the tag covering the inspected byte. Lets the user change
+ * its caption and color.
+ */
+const TagEditor: React.FC<{ offset: number }> = ({ offset }) => {
+	const tags = useRecoilValue(select.tags);
+	const tag = useMemo(() => findTagAt(tags, offset), [tags, offset]);
+	const [caption, setCaption] = useState(tag?.caption ?? "");
+
+	// Keep the local caption in sync when a different tag is inspected.
+	const tagId = tag?.id;
+	const tagCaption = tag?.caption;
+	useEffect(() => {
+		setCaption(tagCaption ?? "");
+	}, [tagId, tagCaption]);
+
+	if (!tag) {
+		return null;
+	}
+
+	const commitCaption = () => {
+		if (caption !== tag.caption) {
+			select.messageHandler.sendEvent({
+				type: MessageType.UpdateTag,
+				id: tag.id,
+				caption,
+			});
+		}
+	};
+
+	return (
+		<div className={style.tagEditor}>
+			<div className={style.tagEditorRow}>
+				<span className={style.tagSwatch} style={{ background: tag.color }} aria-hidden />
+				<VsTextField
+					className={style.tagCaptionInput}
+					value={caption}
+					placeholder="Tag caption"
+					aria-label="Tag caption"
+					onChange={evt => setCaption(evt.target.value)}
+					onBlur={commitCaption}
+					onKeyDown={evt => {
+						if (evt.key === "Enter") {
+							evt.currentTarget.blur();
+						}
+					}}
+				/>
+			</div>
+			<div className={style.tagColorSwatches}>
+				{TagColorPalette.map(color => (
+					<button
+						key={color}
+						type="button"
+						className={clsx(
+							style.tagColorButton,
+							color === tag.color && style.tagColorButtonActive,
+						)}
+						style={{ background: color }}
+						title={color}
+						aria-label={`Tag color ${color}`}
+						onClick={() =>
+							select.messageHandler.sendEvent({
+								type: MessageType.UpdateTag,
+								id: tag.id,
+								color,
+							})
+						}
+					/>
+				))}
+			</div>
+		</div>
 	);
 };
 

@@ -16,6 +16,7 @@ import { ScrollContainer } from "./scrollContainer";
 import { SettingsGear } from "./settings";
 import * as select from "./state";
 import { strings } from "./strings";
+import { TagCommands } from "./tagCommands";
 import { throwOnUndefinedAccessInDev } from "./util";
 import { VsProgressIndicator } from "./vscodeUi";
 
@@ -79,6 +80,7 @@ const Editor: React.FC = () => {
 				<DataHeader />
 				<ScrollContainer />
 				<ReadonlyWarning />
+				<TagCommands />
 				{inspectorLocation === InspectorLocation.Hover && <DataInspectorHover />}
 			</div>
 		</DataDisplayContext.Provider>

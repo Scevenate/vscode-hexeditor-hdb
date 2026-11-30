@@ -22,6 +22,7 @@ import {
 	ToWebviewMessage,
 } from "../../shared/protocol";
 import { deserializeEdits, serializeEdits } from "../../shared/serialization";
+import { HexTag } from "../../shared/tags";
 import { binarySearch } from "../../shared/util/binarySearch";
 import { Range } from "../../shared/util/range";
 import { clamp } from "./util";
@@ -122,6 +123,22 @@ export const codeSettings = selector({
 export const decorators = selector({
 	key: "decorators",
 	get: ({ get }) => get(readyQuery).decorators,
+});
+
+/** Tags (user annotations) in the document, sorted by their ending offset. */
+export const tags = atom<readonly HexTag[]>({
+	key: "tags",
+	default: selector({
+		key: "initialTags",
+		get: ({ get }) => get(readyQuery).tags,
+	}),
+	effects_UNSTABLE: [
+		fx => {
+			registerHandler(MessageType.SetTags, msg => {
+				fx.setSelf(msg.tags);
+			});
+		},
+	],
 });
 
 export const showReadonlyWarningForEl = atom<HTMLElement | null>({
@@ -485,6 +502,25 @@ export const decoratorsPage = selectorFamily({
 			const searcherByStart = binarySearch<HexDecorator>(d => d.range.start);
 			const endIndex = searcherByStart(pageSize * pageNumber + pageSize + 1, allDecorators);
 			return allDecorators.slice(startIndex, endIndex);
+		},
+});
+
+/** Returns the tags in a page, sorted by their ending offset. */
+export const tagsPage = selectorFamily({
+	key: "tagsPage",
+	get:
+		(pageNumber: number) =>
+		async ({ get }) => {
+			const allTags = get(tags);
+			if (allTags.length === 0) {
+				return [];
+			}
+			const pageSize = get(dataPageSize);
+			const searcherByEnd = binarySearch<HexTag>(tag => tag.to);
+			const startIndex = searcherByEnd(pageSize * pageNumber, allTags);
+			const searcherByStart = binarySearch<HexTag>(tag => tag.from);
+			const endIndex = searcherByStart(pageSize * pageNumber + pageSize + 1, allTags);
+			return allTags.slice(startIndex, endIndex);
 		},
 });
 

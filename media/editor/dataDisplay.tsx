@@ -5,6 +5,7 @@ import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } fr
 import { useRecoilValue, useSetRecoilState } from "recoil";
 import { HexDecorator } from "../../shared/decorators";
 import { EditRangeOp, HexDocumentEditOp } from "../../shared/hexDocumentModel";
+import { HexTag } from "../../shared/tags";
 import {
 	CopyFormat,
 	DeleteAcceptedMessage,
@@ -434,6 +435,7 @@ const LoadingDataRows: React.FC<IDataPageProps> = props => (
 
 const DataPageContents: React.FC<IDataPageProps> = props => {
 	const decorators = useRecoilValue(select.decoratorsPage(props.pageNo));
+	const tags = useRecoilValue(select.tagsPage(props.pageNo));
 	const dataPageSelector = select.editedDataPages(props.pageNo);
 	const [data] = useLastAsyncRecoilValue(dataPageSelector);
 
@@ -450,6 +452,7 @@ const DataPageContents: React.FC<IDataPageProps> = props => {
 					showDecodedText={props.showDecodedText}
 					isRowWithInsertDataCell={isRowWithInsertDataCell}
 					decorators={decorators}
+					tags={tags}
 				/>
 			))}
 		</>
@@ -462,7 +465,8 @@ const DataCell: React.FC<{
 	isChar: boolean;
 	isAppend: boolean;
 	className?: string;
-}> = ({ offset, value, className, children, isChar, isAppend }) => {
+	tag?: HexTag;
+}> = ({ offset, value, className, children, isChar, isAppend, tag }) => {
 	const elRef = useRef<HTMLSpanElement | null>(null);
 	const focusedElement = new FocusedElement(isChar, offset);
 	const ctx = useDisplayContext();
@@ -673,11 +677,14 @@ const DataCell: React.FC<{
 				className,
 				isAppend && style.dataCellAppend,
 				isFocused && editStyle,
+				tag && style.dataCellTag,
 				isHovered && style.dataCellHovered,
 				isSelected && style.dataCellSelected,
 				isHovered && isSelected && style.dataCellSelectedHovered,
 				useIsUnsaved(offset) && style.dataCellUnsaved,
 			)}
+			style={tag ? ({ "--tag-color": tag.color } as React.CSSProperties) : undefined}
+			title={tag && tag.caption ? tag.caption : undefined}
 			onMouseEnter={onMouseEnter}
 			onMouseDown={onMouseDown}
 			onMouseLeave={onMouseLeave}
@@ -696,7 +703,16 @@ const DataRowContents: React.FC<{
 	rawBytes: Uint8Array;
 	isRowWithInsertDataCell: boolean;
 	decorators: HexDecorator[];
-}> = ({ offset, width, showDecodedText, rawBytes, isRowWithInsertDataCell, decorators }) => {
+	tags: HexTag[];
+}> = ({
+	offset,
+	width,
+	showDecodedText,
+	rawBytes,
+	isRowWithInsertDataCell,
+	decorators,
+	tags,
+}) => {
 	let memoValue = "";
 	const ctx = useDisplayContext();
 	for (const byte of rawBytes) {
@@ -706,8 +722,14 @@ const DataRowContents: React.FC<{
 	const { bytes, chars } = useMemo(() => {
 		const bytes: React.ReactChild[] = [];
 		const chars: React.ReactChild[] = [];
-		const searcher = binarySearch<HexDecorator>(d => d.range.end);
-		let j = searcher(offset, decorators);
+		const decoratorSearcher = binarySearch<HexDecorator>(d => d.range.end);
+		let j = decoratorSearcher(offset, decorators);
+		let k = 0;
+		// Tags are sorted by their ending offset, so skip the ones that end
+		// before this row starts.
+		while (k < tags.length && tags[k].to <= offset) {
+			k++;
+		}
 		for (let i = 0; i < width; i++) {
 			const boffset = offset + i;
 			const value = rawBytes[i];
@@ -720,6 +742,14 @@ const DataRowContents: React.FC<{
 					break;
 				}
 				j++;
+			}
+
+			let tag: HexTag | undefined = undefined;
+			while (k < tags.length && tags[k].to <= boffset) {
+				k++;
+			}
+			if (k < tags.length && boffset >= tags[k].from && boffset < tags[k].to) {
+				tag = tags[k];
 			}
 
 			if (value === undefined) {
@@ -749,6 +779,7 @@ const DataRowContents: React.FC<{
 					offset={boffset}
 					isChar={false}
 					isAppend={false}
+					tag={tag}
 					value={value}
 				>
 					{value.toString(16).padStart(2, "0").toUpperCase()}
@@ -763,6 +794,7 @@ const DataRowContents: React.FC<{
 						offset={boffset}
 						isChar={true}
 						isAppend={false}
+						tag={tag}
 						className={clsx(
 							char === undefined ? style.nonGraphicChar : undefined,
 							decorator !== undefined && HexDecoratorStyles[decorator.type],
@@ -776,7 +808,7 @@ const DataRowContents: React.FC<{
 		}
 
 		return { bytes, chars };
-	}, [memoValue, showDecodedText, isRowWithInsertDataCell]);
+	}, [memoValue, showDecodedText, isRowWithInsertDataCell, decorators, tags]);
 
 	return (
 		<>

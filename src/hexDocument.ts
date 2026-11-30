@@ -13,10 +13,12 @@ import {
 	HexDocumentModel,
 } from "../shared/hexDocumentModel";
 import { parseQuery } from "../shared/util/uri";
+import { invertEdit } from "../shared/tags";
 import { Backup } from "./backup";
 import { Disposable } from "./dispose";
 import { accessFile } from "./fileSystemAdaptor";
 import { SearchProvider } from "./searchProvider";
+import { TagStore } from "./tagStore";
 
 export interface ISelectionState {
 	/** Number of selected bytes */
@@ -65,7 +67,12 @@ export class HexDocument extends Disposable implements vscode.CustomDocument {
 				? await diffModelBuilder.setModel(queries.side, model).build()
 				: undefined;
 
-		return { document: new HexDocument(model, isLargeFile, baseAddress, diffModel), accessor };
+		const tagStore = await TagStore.create(uri);
+
+		return {
+			document: new HexDocument(model, isLargeFile, baseAddress, tagStore, diffModel),
+			accessor,
+		};
 	}
 
 	// Last save time
@@ -83,9 +90,11 @@ export class HexDocument extends Disposable implements vscode.CustomDocument {
 		private model: HexDocumentModel,
 		public readonly isLargeFile: boolean,
 		public readonly baseAddress: number,
+		public readonly tagStore: TagStore,
 		private diffModel?: HexDiffModel,
 	) {
 		super();
+		this._register(tagStore);
 	}
 
 	/**
@@ -255,16 +264,32 @@ export class HexDocument extends Disposable implements vscode.CustomDocument {
 
 	/**
 	 * @see HexDocumentModel.makeEdits
+	 *
+	 * Tag ranges are shifted to follow the edited bytes, and shifted back if
+	 * the edit is undone.
 	 */
 	public makeEdits(edits: readonly HexDocumentEdit[]): HexDocumentEditReference {
-		return this.model.makeEdits(edits);
+		const ref = this.model.makeEdits(edits);
+		this.tagStore.applyEdits(edits);
+		return {
+			undo: () => {
+				const result = ref.undo();
+				this.tagStore.applyEdits(edits.map(invertEdit).reverse());
+				return result;
+			},
+			redo: () => {
+				const result = ref.redo();
+				this.tagStore.applyEdits(edits);
+				return result;
+			},
+		};
 	}
 
 	/**
 	 * Inserts data into the document.
 	 */
 	public insert(offset: number, data: Uint8Array): HexDocumentEditReference {
-		return this.model.makeEdits([{ op: HexDocumentEditOp.Insert, offset, value: data }]);
+		return this.makeEdits([{ op: HexDocumentEditOp.Insert, offset, value: data }]);
 	}
 
 	/**
@@ -274,7 +299,9 @@ export class HexDocument extends Disposable implements vscode.CustomDocument {
 	public async replace(offset: number, data: Uint8Array): Promise<HexDocumentEditReference> {
 		const previous = await this.readBufferWithEdits(offset, data.length);
 		if (previous.length === data.length) {
-			return this.makeEdits([{ op: HexDocumentEditOp.Replace, offset, value: data, previous }]);
+			return this.makeEdits([
+				{ op: HexDocumentEditOp.Replace, offset, value: data, previous },
+			]);
 		} else {
 			return this.makeEdits([
 				{
@@ -339,7 +366,11 @@ export class HexDocument extends Disposable implements vscode.CustomDocument {
 	 * Called by VS Code when the user calls `revert` on a document.
 	 */
 	async revert(_token?: vscode.CancellationToken): Promise<void> {
+		const unsavedEdits = this.model.unsavedEdits;
 		this.model.revert();
+		// Reverting discards the unsaved edits, so move tags back into the
+		// offset space of the file on disk.
+		this.tagStore.applyEdits(unsavedEdits.map(invertEdit).reverse());
 		this._onDidRevert.fire();
 	}
 

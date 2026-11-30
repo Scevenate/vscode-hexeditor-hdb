@@ -4,6 +4,7 @@
 import { TelemetryReporter } from "@vscode/extension-telemetry";
 import * as vscode from "vscode";
 import { HexDocumentEditOp } from "../shared/hexDocumentModel";
+import { MessageType } from "../shared/protocol";
 import { openCompareSelected } from "./compareSelected";
 import { copyAs } from "./copyAs";
 import { DataInspectorView } from "./dataInspectorView";
@@ -80,6 +81,48 @@ export async function activate(context: vscode.ExtensionContext) {
 		}
 	});
 
+	const addTagCommand = vscode.commands.registerCommand("hexEditor.addTag", () => {
+		// The selected range is only known in the webview, so ask it to tag
+		// the current selection using defaults.
+		const first = registry.activeMessaging[Symbol.iterator]().next();
+		if (first.value) {
+			first.value.sendEvent({ type: MessageType.AddTagAtSelection });
+		}
+	});
+
+	const removeTagCommand = vscode.commands.registerCommand("hexEditor.removeTag", () => {
+		const first = registry.activeMessaging[Symbol.iterator]().next();
+		if (first.value) {
+			first.value.sendEvent({ type: MessageType.RemoveTagAtSelection });
+		}
+	});
+
+	const goToTagCommand = vscode.commands.registerCommand("hexEditor.goToTag", async () => {
+		const tags = registry.activeDocument?.tagStore.all ?? [];
+		if (tags.length === 0) {
+			vscode.window.showInformationMessage(vscode.l10n.t("This file has no tags."));
+			return;
+		}
+
+		const pick = await vscode.window.showQuickPick(
+			tags.map(tag => ({
+				label: tag.caption || `0x${tag.from.toString(16).toUpperCase()}`,
+				description: `0x${tag.from.toString(16).toUpperCase()}-0x${tag.to
+					.toString(16)
+					.toUpperCase()} (${tag.to - tag.from} bytes)`,
+				tag,
+			})),
+			{ placeHolder: vscode.l10n.t("Go to tag") },
+		);
+
+		if (pick) {
+			const first = registry.activeMessaging[Symbol.iterator]().next();
+			if (first.value) {
+				first.value.sendEvent({ type: MessageType.GoToOffset, offset: pick.tag.from });
+			}
+		}
+	});
+
 	const switchEditModeCommand = vscode.commands.registerCommand("hexEditor.switchEditMode", () => {
 		if (registry.activeDocument) {
 			registry.activeDocument.editMode =
@@ -127,6 +170,8 @@ export async function activate(context: vscode.ExtensionContext) {
 	context.subscriptions.push(goToOffsetCommand);
 	context.subscriptions.push(selectBetweenOffsetsCommand);
 	context.subscriptions.push(copyAsCommand);
+	context.subscriptions.push(addTagCommand, removeTagCommand);
+	context.subscriptions.push(goToTagCommand);
 	context.subscriptions.push(switchEditModeCommand);
 	context.subscriptions.push(openWithCommand);
 	context.subscriptions.push(telemetryReporter);

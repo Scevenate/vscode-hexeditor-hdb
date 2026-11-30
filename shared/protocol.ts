@@ -5,6 +5,7 @@
 import { HexDecorator } from "./decorators";
 import { HexDocumentEditOp } from "./hexDocumentModel";
 import { ISerializedEdits } from "./serialization";
+import { HexTag } from "./tags";
 
 export const enum MessageType {
 	//#region to webview
@@ -24,6 +25,9 @@ export const enum MessageType {
 	PopDisplayedOffset,
 	DeleteAccepted,
 	TriggerCopyAs,
+	SetTags,
+	AddTagAtSelection,
+	RemoveTagAtSelection,
 	//#endregion
 	//#region from webview
 	ReadyRequest,
@@ -38,6 +42,9 @@ export const enum MessageType {
 	UpdateEditorSettings,
 	DoPaste,
 	DoCopy,
+	AddTag,
+	UpdateTag,
+	RemoveTag,
 	//#endregion
 }
 
@@ -83,6 +90,7 @@ export interface ReadyResponseMessage {
 	isLargeFile: boolean;
 	editMode: HexDocumentEditOp.Insert | HexDocumentEditOp.Replace;
 	decorators: HexDecorator[];
+	tags: HexTag[];
 }
 
 export interface SetEditModeMessage {
@@ -196,6 +204,22 @@ export interface TriggerCopyAsMessage {
 	format: CopyFormat;
 }
 
+/** Replaces the full set of tags shown in the webview. */
+export interface SetTagsMessage {
+	type: MessageType.SetTags;
+	tags: HexTag[];
+}
+
+/** Requests the webview to tag the current selection using defaults. */
+export interface AddTagAtSelectionMessage {
+	type: MessageType.AddTagAtSelection;
+}
+
+/** Requests the webview to remove the tag at the current selection. */
+export interface RemoveTagAtSelectionMessage {
+	type: MessageType.RemoveTagAtSelection;
+}
+
 export type ToWebviewMessage =
 	| ReadyResponseMessage
 	| ReadRangeResponseMessage
@@ -210,7 +234,10 @@ export type ToWebviewMessage =
 	| PopDisplayedOffsetMessage
 	| StashDisplayedOffsetMessage
 	| DeleteAcceptedMessage
-	| TriggerCopyAsMessage;
+	| TriggerCopyAsMessage
+	| SetTagsMessage
+	| AddTagAtSelectionMessage
+	| RemoveTagAtSelectionMessage;
 
 export interface OpenDocumentMessage {
 	type: MessageType.OpenDocument;
@@ -283,6 +310,30 @@ export interface RequestDeletesMessage {
 	deletes: { start: number; end: number }[];
 }
 
+/** Adds a tag for the given range, using the provided color and caption. */
+export interface AddTagMessage {
+	type: MessageType.AddTag;
+	from: number;
+	to: number;
+	color: string;
+	caption: string;
+}
+
+/** Updates the color and/or caption of an existing tag. */
+export interface UpdateTagMessage {
+	type: MessageType.UpdateTag;
+	id: string;
+	color?: string;
+	caption?: string;
+}
+
+/** Removes a tag, either by id or by the byte offset it covers. */
+export interface RemoveTagMessage {
+	type: MessageType.RemoveTag;
+	id?: string;
+	offset?: number;
+}
+
 export type FromWebviewMessage =
 	| OpenDocumentMessage
 	| ReadRangeMessage
@@ -297,7 +348,10 @@ export type FromWebviewMessage =
 	| UpdateEditorSettings
 	| PasteMessage
 	| CopyMessage
-	| RequestDeletesMessage;
+	| RequestDeletesMessage
+	| AddTagMessage
+	| UpdateTagMessage
+	| RemoveTagMessage;
 
 export type ExtensionHostMessageHandler = MessageHandler<ToWebviewMessage, FromWebviewMessage>;
 export type WebviewMessageHandler = MessageHandler<FromWebviewMessage, ToWebviewMessage>;

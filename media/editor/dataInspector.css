@@ -24,3 +24,47 @@
 .endianness-toggle-container input {
 	margin: 0 0.3rem 0 0;
 }
+
+.tag-editor {
+	display: flex;
+	flex-direction: column;
+	gap: 0.3rem;
+	margin-top: 0.3rem;
+	max-width: 18rem;
+}
+
+.tag-editor-row {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+}
+
+.tag-swatch {
+	width: 12px;
+	height: 12px;
+	border-radius: 3px;
+	flex: none;
+}
+
+.tag-caption-input {
+	flex: 1;
+}
+
+.tag-color-swatches {
+	display: flex;
+	gap: 0.3rem;
+}
+
+.tag-color-button {
+	width: 16px;
+	height: 16px;
+	padding: 0;
+	border: 1px solid var(--vscode-editorWidget-border, transparent);
+	border-radius: 3px;
+	cursor: pointer;
+}
+
+.tag-color-button-active {
+	outline: 1px solid var(--vscode-focusBorder);
+	outline-offset: 1px;
+}

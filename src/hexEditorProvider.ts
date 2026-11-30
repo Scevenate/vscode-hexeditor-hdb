@@ -140,6 +140,17 @@ export class HexEditorProvider implements vscode.CustomEditorProvider<HexDocumen
 
 		disposables.push(accessor.watch(onDidChange, onDidDelete));
 
+		disposables.push(
+			document.tagStore.onDidChange(() => {
+				for (const messaging of this._registry.getMessaging(document)) {
+					messaging.sendEvent({
+						type: MessageType.SetTags,
+						tags: [...document.tagStore.all],
+					});
+				}
+			}),
+		);
+
 		document.onDidDispose(() => disposeAll(disposables));
 
 		return document;
@@ -340,6 +351,7 @@ export class HexEditorProvider implements vscode.CustomEditorProvider<HexDocumen
 					isReadonly: document.isReadonly,
 					editMode: document.editMode,
 					decorators: await document.readDecorators(),
+					tags: [...document.tagStore.all],
 				};
 			case MessageType.SetSelectedCount:
 				document.selectionState = message;
@@ -429,6 +441,22 @@ export class HexEditorProvider implements vscode.CustomEditorProvider<HexDocumen
 				break;
 			case MessageType.UpdateEditorSettings:
 				this.writeEditorSettings(message.editorSettings);
+				break;
+			case MessageType.AddTag:
+				document.tagStore.add(message.from, message.to, message.color, message.caption);
+				break;
+			case MessageType.UpdateTag:
+				document.tagStore.update(message.id, {
+					color: message.color,
+					caption: message.caption,
+				});
+				break;
+			case MessageType.RemoveTag:
+				if (message.id !== undefined) {
+					document.tagStore.remove(message.id);
+				} else if (message.offset !== undefined) {
+					document.tagStore.removeAt(message.offset);
+				}
 				break;
 		}
 	}
