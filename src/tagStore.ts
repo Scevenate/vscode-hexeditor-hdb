@@ -9,7 +9,7 @@ import {
 	HexTag,
 	isHexTag,
 	ITagFile,
-	pickDefaultTagColor,
+	overwriteTags,
 	sortTags,
 	TAG_FILE_VERSION,
 } from "../shared/tags";
@@ -84,54 +84,22 @@ export class TagStore extends Disposable {
 		return findTagAt(this.tags, offset);
 	}
 
-	/** Adds a tag for the given range and returns it. */
-	public add(from: number, to: number, color?: string, caption = ""): HexTag {
+	/**
+	 * Sets the color and caption of the bytes in [from, to), overwriting any
+	 * tags in that range. Existing tags are cut down to their non-overlapping
+	 * parts, and newly adjacent tags with matching color and caption merge.
+	 * An invisible tag (no caption, transparent color) is not created; instead
+	 * the tags in the range are removed.
+	 */
+	public overwrite(from: number, to: number, color: string, caption: string): void {
 		if (to < from) {
 			[from, to] = [to, from];
 		}
-		const tag: HexTag = {
-			id: createTagId(),
-			from,
-			to,
-			color: color ?? pickDefaultTagColor(this.tags, from, to),
-			caption,
-		};
-		this.tags = sortTags([...this.tags, tag]);
+		if (from === to) {
+			return;
+		}
+		this.tags = overwriteTags(this.tags, createTagId, from, to, color, caption);
 		this.changed();
-		return tag;
-	}
-
-	/** Updates the color and/or caption of an existing tag. */
-	public update(id: string, changes: { color?: string; caption?: string }): boolean {
-		const tag = this.tags.find(t => t.id === id);
-		if (!tag) {
-			return false;
-		}
-		if (changes.color !== undefined) {
-			tag.color = changes.color;
-		}
-		if (changes.caption !== undefined) {
-			tag.caption = changes.caption;
-		}
-		this.changed();
-		return true;
-	}
-
-	/** Removes a tag by id. */
-	public remove(id: string): boolean {
-		const next = this.tags.filter(t => t.id !== id);
-		if (next.length === this.tags.length) {
-			return false;
-		}
-		this.tags = next;
-		this.changed();
-		return true;
-	}
-
-	/** Removes the tag containing the given byte, if any. */
-	public removeAt(offset: number): boolean {
-		const tag = findTagAt(this.tags, offset);
-		return tag ? this.remove(tag.id) : false;
 	}
 
 	/** Removes all tags. */

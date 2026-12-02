@@ -1,6 +1,6 @@
 A handy hex editor supporting basic reverse engineering within VS code. Doesn't anyone actually use their hex editor? Can't we just have some basic functionalities?
 
-RMB to tag hex segments, add color and captions (hover). Database is stored in place in a `.hdb` file next to it.
+RMB to mark bytes. Edit colors and captions with aside inspector. Database is stored in place in a `.hdb` file next to it.
 
 ## Regarding this project
 

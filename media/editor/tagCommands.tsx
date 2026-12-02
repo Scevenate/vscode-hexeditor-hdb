@@ -5,7 +5,7 @@
 import React, { useEffect, useRef } from "react";
 import { useRecoilValue } from "recoil";
 import { MessageType } from "../../shared/protocol";
-import { pickDefaultTagColor } from "../../shared/tags";
+import { pickTagColorAvoidingNeighbors, TagTransparentColor } from "../../shared/tags";
 import { Range } from "../../shared/util/range";
 import { useDisplayContext } from "./dataDisplayContext";
 import * as select from "./state";
@@ -16,9 +16,10 @@ import { messageHandler, registerHandler } from "./state";
  * (triggered from the native context menu) into tag messages.
  *
  * The extension host doesn't know the selected range, so tag creation and
- * removal are resolved here where the selection is available. New tags always
- * use a default color and an empty caption; they can be edited afterwards in
- * the data inspector.
+ * removal are resolved here where the selection is available. Both commands
+ * overwrite the tags in the selected ranges: "add" paints the range with a new
+ * empty caption and an unused color, while "delete" paints it fully transparent
+ * (which removes the tags there).
  */
 export const TagCommands: React.FC = () => {
 	const ctx = useDisplayContext();
@@ -27,47 +28,42 @@ export const TagCommands: React.FC = () => {
 	tagsRef.current = tags;
 
 	useEffect(() => {
-		registerHandler(MessageType.AddTagAtSelection, () => {
+		const getSelectedRanges = (): Range[] => {
 			const ranges = ctx.getSelectionRanges();
-			let from: number;
-			let to: number;
 			if (ranges.length > 0) {
-				from = Math.min(...ranges.map(r => r.start));
-				to = Math.max(...ranges.map(r => r.end));
-			} else if (ctx.focusedElement) {
-				from = ctx.focusedElement.byte;
-				to = from + 1;
-			} else {
-				return;
+				return ranges;
 			}
+			const focused = ctx.focusedElement?.byte;
+			return focused === undefined ? [] : [Range.single(focused)];
+		};
 
-			if (to <= from) {
-				return;
+		registerHandler(MessageType.AddTagAtSelection, () => {
+			for (const range of getSelectedRanges()) {
+				if (range.end <= range.start) {
+					continue;
+				}
+				messageHandler.sendEvent({
+					type: MessageType.SetTagRange,
+					from: range.start,
+					to: range.end,
+					color: pickTagColorAvoidingNeighbors(tagsRef.current, range.start, range.end),
+					caption: "",
+				});
 			}
-
-			messageHandler.sendEvent({
-				type: MessageType.AddTag,
-				from,
-				to,
-				color: pickDefaultTagColor(tagsRef.current, from, to),
-				caption: "",
-			});
 		});
 
 		registerHandler(MessageType.RemoveTagAtSelection, () => {
-			const ranges = ctx.getSelectionRanges();
-			if (ranges.length === 0) {
-				const focused = ctx.focusedElement?.byte;
-				if (focused === undefined) {
-					return;
+			for (const range of getSelectedRanges()) {
+				if (range.end <= range.start) {
+					continue;
 				}
-				ranges.push(new Range(focused, focused + 1));
-			}
-
-			for (const tag of tagsRef.current) {
-				if (ranges.some(r => tag.from < r.end && tag.to > r.start)) {
-					messageHandler.sendEvent({ type: MessageType.RemoveTag, id: tag.id });
-				}
+				messageHandler.sendEvent({
+					type: MessageType.SetTagRange,
+					from: range.start,
+					to: range.end,
+					color: TagTransparentColor,
+					caption: "",
+				});
 			}
 		});
 		// Registered once for the lifetime of the webview.

@@ -26,28 +26,31 @@
 }
 
 .tag-editor {
-	display: flex;
-	flex-direction: column;
-	gap: 0.3rem;
-	margin-top: 0.3rem;
+	display: grid;
+	grid-template-columns: max-content auto;
+	align-items: center;
+	gap: 0.3rem 0.6rem;
+	margin: 0.3rem 0 0;
 	max-width: 18rem;
 }
 
-.tag-editor-row {
-	display: flex;
-	align-items: center;
-	gap: 0.4rem;
+.tag-editor dd {
+	margin: 0;
+	min-width: 0;
 }
 
-.tag-swatch {
-	width: 12px;
-	height: 12px;
-	border-radius: 3px;
-	flex: none;
+/* The inspector wrapper forces `gap` to 0, so space the rows explicitly. */
+.tag-editor dt:last-of-type,
+.tag-editor dd:last-of-type {
+	margin-top: 0.3rem;
 }
 
 .tag-caption-input {
-	flex: 1;
+	width: 100%;
+}
+
+.tag-caption-input input:disabled {
+	opacity: 0.6;
 }
 
 .tag-color-swatches {
@@ -59,12 +62,26 @@
 	width: 16px;
 	height: 16px;
 	padding: 0;
-	border: 1px solid var(--vscode-editorWidget-border, transparent);
+	border: 1px solid transparent;
 	border-radius: 3px;
 	cursor: pointer;
 }
 
+.tag-color-button:disabled {
+	cursor: default;
+	opacity: 0.6;
+}
+
+.tag-color-button-transparent {
+	background: linear-gradient(
+		to top left,
+		transparent calc(50% - 1px),
+		var(--vscode-foreground) calc(50% - 1px),
+		var(--vscode-foreground) calc(50% + 1px),
+		transparent calc(50% + 1px)
+	);
+}
+
 .tag-color-button-active {
-	outline: 1px solid var(--vscode-focusBorder);
-	outline-offset: 1px;
+	border-color: var(--vscode-focusBorder);
 }

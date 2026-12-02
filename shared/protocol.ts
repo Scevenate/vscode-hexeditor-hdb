@@ -42,9 +42,7 @@ export const enum MessageType {
 	UpdateEditorSettings,
 	DoPaste,
 	DoCopy,
-	AddTag,
-	UpdateTag,
-	RemoveTag,
+	SetTagRange,
 	//#endregion
 }
 
@@ -310,28 +308,16 @@ export interface RequestDeletesMessage {
 	deletes: { start: number; end: number }[];
 }
 
-/** Adds a tag for the given range, using the provided color and caption. */
-export interface AddTagMessage {
-	type: MessageType.AddTag;
+/**
+ * Sets the color and caption for the bytes in [from, to), overwriting any tags
+ * in that range and merging adjacent tags that end up identical.
+ */
+export interface SetTagRangeMessage {
+	type: MessageType.SetTagRange;
 	from: number;
 	to: number;
 	color: string;
 	caption: string;
-}
-
-/** Updates the color and/or caption of an existing tag. */
-export interface UpdateTagMessage {
-	type: MessageType.UpdateTag;
-	id: string;
-	color?: string;
-	caption?: string;
-}
-
-/** Removes a tag, either by id or by the byte offset it covers. */
-export interface RemoveTagMessage {
-	type: MessageType.RemoveTag;
-	id?: string;
-	offset?: number;
 }
 
 export type FromWebviewMessage =
@@ -349,9 +335,7 @@ export type FromWebviewMessage =
 	| PasteMessage
 	| CopyMessage
 	| RequestDeletesMessage
-	| AddTagMessage
-	| UpdateTagMessage
-	| RemoveTagMessage;
+	| SetTagRangeMessage;
 
 export type ExtensionHostMessageHandler = MessageHandler<ToWebviewMessage, FromWebviewMessage>;
 export type WebviewMessageHandler = MessageHandler<FromWebviewMessage, ToWebviewMessage>;

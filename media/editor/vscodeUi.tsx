@@ -29,9 +29,9 @@ export const VsTextFieldGroup = React.forwardRef<
 
 export const VsTextField = React.forwardRef<
 	HTMLInputElement,
-	{ error?: string } & React.InputHTMLAttributes<HTMLInputElement>
->(({ error, className, ...props }, ref) => (
-	<div className={style.textFieldWrapper}>
+	{ error?: string; outerClassName?: string } & React.InputHTMLAttributes<HTMLInputElement>
+>(({ error, className, outerClassName, ...props }, ref) => (
+	<div className={clsx(outerClassName, style.textFieldWrapper)}>
 		<input
 			{...props}
 			ref={ref}

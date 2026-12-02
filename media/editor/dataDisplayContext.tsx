@@ -54,6 +54,7 @@ export class DisplayContext {
 		range: Range;
 		isSingleSwap: boolean;
 	}>();
+	private readonly selectionChangeGenericEmitter = new EventEmitter<void>();
 	private readonly hoverChangeEmitter = new EventEmitter<FocusedElement | undefined>();
 	private readonly hoverChangeHandlers = new Map<bigint, (isSelected: boolean) => void>();
 	private readonly focusChangeEmitter = new EventEmitter<FocusedElement | undefined>();
@@ -69,6 +70,11 @@ export class DisplayContext {
 	 * Handler for when any focus changes.
 	 */
 	public readonly onDidFocus = this.focusChangeEmitter.addListener;
+
+	/**
+	 * Handler for when the whole selection changes, regardless of the byte.
+	 */
+	public readonly onDidChangeAnySelection = this.selectionChangeGenericEmitter.addListener;
 
 	/**
 	 * Handler for when any hover changes.
@@ -308,6 +314,8 @@ export class DisplayContext {
 			selected: selected,
 			focused: this._focusedByte?.byte,
 		});
+
+		this.selectionChangeGenericEmitter.emit();
 	}
 
 	/**

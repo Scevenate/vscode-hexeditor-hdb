@@ -442,21 +442,13 @@ export class HexEditorProvider implements vscode.CustomEditorProvider<HexDocumen
 			case MessageType.UpdateEditorSettings:
 				this.writeEditorSettings(message.editorSettings);
 				break;
-			case MessageType.AddTag:
-				document.tagStore.add(message.from, message.to, message.color, message.caption);
-				break;
-			case MessageType.UpdateTag:
-				document.tagStore.update(message.id, {
-					color: message.color,
-					caption: message.caption,
-				});
-				break;
-			case MessageType.RemoveTag:
-				if (message.id !== undefined) {
-					document.tagStore.remove(message.id);
-				} else if (message.offset !== undefined) {
-					document.tagStore.removeAt(message.offset);
-				}
+			case MessageType.SetTagRange:
+				document.tagStore.overwrite(
+					message.from,
+					message.to,
+					message.color,
+					message.caption,
+				);
 				break;
 		}
 	}

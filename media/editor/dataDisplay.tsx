@@ -5,7 +5,7 @@ import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } fr
 import { useRecoilValue, useSetRecoilState } from "recoil";
 import { HexDecorator } from "../../shared/decorators";
 import { EditRangeOp, HexDocumentEditOp } from "../../shared/hexDocumentModel";
-import { HexTag } from "../../shared/tags";
+import { HexTag, isTransparentTagColor } from "../../shared/tags";
 import {
 	CopyFormat,
 	DeleteAcceptedMessage,
@@ -677,13 +677,17 @@ const DataCell: React.FC<{
 				className,
 				isAppend && style.dataCellAppend,
 				isFocused && editStyle,
-				tag && style.dataCellTag,
+				tag && !isTransparentTagColor(tag.color) && style.dataCellTag,
 				isHovered && style.dataCellHovered,
 				isSelected && style.dataCellSelected,
 				isHovered && isSelected && style.dataCellSelectedHovered,
 				useIsUnsaved(offset) && style.dataCellUnsaved,
 			)}
-			style={tag ? ({ "--tag-color": tag.color } as React.CSSProperties) : undefined}
+			style={
+				tag && !isTransparentTagColor(tag.color)
+					? ({ "--tag-color": tag.color } as React.CSSProperties)
+					: undefined
+			}
 			title={tag && tag.caption ? tag.caption : undefined}
 			onMouseEnter={onMouseEnter}
 			onMouseDown={onMouseDown}

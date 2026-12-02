@@ -1,8 +1,13 @@
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { useRecoilValue } from "recoil";
 import { Endianness, MessageType } from "../../shared/protocol";
-import { findTagAt, TagColorPalette } from "../../shared/tags";
-import { FocusedElement, getDataCellElement, useDisplayContext } from "./dataDisplayContext";
+import { getTagSelectionState, TagColorChoices, TagTransparentColor } from "../../shared/tags";
+import {
+	DisplayContext,
+	FocusedElement,
+	getDataCellElement,
+	useDisplayContext,
+} from "./dataDisplayContext";
 import _style from "./dataInspector.css";
 import { inspectableTypes } from "./dataInspectorProperties";
 import { useFileBytes, usePersistedState } from "./hooks";
@@ -55,6 +60,7 @@ export const DataInspectorAside: React.FC<{ onInspecting?(isInspecting: boolean)
 }) => {
 	const ctx = useDisplayContext();
 	const [inspected, setInspected] = useState<FocusedElement | undefined>(ctx.focusedElement);
+	const [selection, setSelection] = useState(() => getSelectionRange(ctx));
 
 	useEffect(() => {
 		const disposable = ctx.onDidFocus(focused => {
@@ -64,8 +70,15 @@ export const DataInspectorAside: React.FC<{ onInspecting?(isInspecting: boolean)
 			if (focused) {
 				setInspected(focused);
 			}
+			setSelection(getSelectionRange(ctx));
 		});
-		return () => disposable.dispose();
+		const selectionDisposable = ctx.onDidChangeAnySelection(() => {
+			setSelection(getSelectionRange(ctx));
+		});
+		return () => {
+			disposable.dispose();
+			selectionDisposable.dispose();
+		};
 	}, []);
 
 	if (!inspected) {
@@ -74,9 +87,31 @@ export const DataInspectorAside: React.FC<{ onInspecting?(isInspecting: boolean)
 
 	return (
 		<Suspense fallback={null}>
-			<InspectorContents columns={2} offset={inspected.byte} editable />
+			<InspectorContents
+				columns={2}
+				offset={inspected.byte}
+				editable
+				selection={selection}
+			/>
 		</Suspense>
 	);
+};
+
+/** Combines the selected ranges into a single bounding range, if any. */
+const getSelectionRange = (ctx: DisplayContext): { from: number; to: number } | undefined => {
+	const ranges = ctx.getSelectionRanges();
+	if (ranges.length > 0) {
+		let from = Infinity;
+		let to = -Infinity;
+		for (const range of ranges) {
+			from = Math.min(from, range.start);
+			to = Math.max(to, range.end);
+		}
+		return { from, to };
+	}
+
+	const focused = ctx.focusedElement;
+	return focused ? { from: focused.byte, to: focused.byte + 1 } : undefined;
 };
 
 const lookahead = 16;
@@ -86,7 +121,8 @@ const InspectorContents: React.FC<{
 	offset: number;
 	columns: number;
 	editable?: boolean;
-}> = ({ offset, columns, editable }) => {
+	selection?: { from: number; to: number };
+}> = ({ offset, columns, editable, selection }) => {
 	const defaultEndianness = useRecoilValue(select.editorSettings).defaultEndianness;
 	const [endianness, setEndianness] = usePersistedState("endianness", defaultEndianness);
 	const target = useFileBytes(offset, lookahead);
@@ -95,6 +131,10 @@ const InspectorContents: React.FC<{
 
 	return (
 		<>
+			{ 
+				// Editable is false when reused in hover
+				editable && selection && <TagEditor from={selection.from} to={selection.to} />
+			}
 			<dl className={style.types} style={{ gridTemplateColumns: "max-content ".repeat(columns) }}>
 				{inspectableTypes.map(({ label, convert, minBytes }) => (
 					<React.Fragment key={label}>
@@ -109,48 +149,70 @@ const InspectorContents: React.FC<{
 					</React.Fragment>
 				))}
 			</dl>
-			{editable && <TagEditor offset={offset} />}
 			<EndiannessToggle endianness={endianness} setEndianness={setEndianness} />
 		</>
 	);
 };
 
 /**
- * Inline editor for the tag covering the inspected byte. Lets the user change
- * its caption and color.
+ * Inline editor for the tag covering the selected bytes. Color and caption are
+ * presented as attributes of the selection:
+ *
+ * - an untagged selection shows an enabled, empty caption and the transparent
+ *   color selected;
+ * - a selection entirely within one tag mirrors that tag's caption and color;
+ * - a mixed selection shows an empty caption and no color selected.
+ *
+ * Editing either attribute overwrites the tags in the selection with a tag
+ * carrying the new values (see {@link overwriteTags}).
  */
-const TagEditor: React.FC<{ offset: number }> = ({ offset }) => {
+const TagEditor: React.FC<{ from: number; to: number }> = ({ from, to }) => {
 	const tags = useRecoilValue(select.tags);
-	const tag = useMemo(() => findTagAt(tags, offset), [tags, offset]);
-	const [caption, setCaption] = useState(tag?.caption ?? "");
+	const state = useMemo(() => getTagSelectionState(tags, from, to), [tags, from, to]);
+	const uniformTag = state.kind === "single" ? state.tag : undefined;
+	const [caption, setCaption] = useState(uniformTag?.caption ?? "");
 
-	// Keep the local caption in sync when a different tag is inspected.
-	const tagId = tag?.id;
-	const tagCaption = tag?.caption;
+	// Keep the local caption in sync when the inspected selection changes.
+	const uniformId = uniformTag?.id;
+	const uniformCaption = uniformTag?.caption;
 	useEffect(() => {
-		setCaption(tagCaption ?? "");
-	}, [tagId, tagCaption]);
+		setCaption(uniformCaption ?? "");
+	}, [uniformId, uniformCaption, from, to]);
 
-	if (!tag) {
-		return null;
-	}
+	const commit = (changes: { color?: string; caption?: string }) => {
+		const color = changes.color ?? uniformTag?.color ?? TagTransparentColor;
+		const nextCaption = changes.caption ?? caption;
+		if (uniformTag && color === uniformTag.color && nextCaption === uniformTag.caption) {
+			return;
+		}
+		select.messageHandler.sendEvent({
+			type: MessageType.SetTagRange,
+			from,
+			to,
+			color,
+			caption: nextCaption,
+		});
+	};
 
 	const commitCaption = () => {
-		if (caption !== tag.caption) {
-			select.messageHandler.sendEvent({
-				type: MessageType.UpdateTag,
-				id: tag.id,
-				caption,
-			});
+		if (caption !== (uniformTag?.caption ?? "")) {
+			commit({ caption });
 		}
 	};
 
+	const activeColor =
+		state.kind === "single"
+			? state.tag.color
+			: state.kind === "none"
+				? TagTransparentColor
+				: undefined;
+
 	return (
-		<div className={style.tagEditor}>
-			<div className={style.tagEditorRow}>
-				<span className={style.tagSwatch} style={{ background: tag.color }} aria-hidden />
+		<dl className={style.tagEditor}>
+			<dt>Caption</dt>
+			<dd>
 				<VsTextField
-					className={style.tagCaptionInput}
+					outerClassName={style.tagCaptionInput}
 					value={caption}
 					placeholder="Tag caption"
 					aria-label="Tag caption"
@@ -162,30 +224,32 @@ const TagEditor: React.FC<{ offset: number }> = ({ offset }) => {
 						}
 					}}
 				/>
-			</div>
-			<div className={style.tagColorSwatches}>
-				{TagColorPalette.map(color => (
-					<button
-						key={color}
-						type="button"
-						className={clsx(
-							style.tagColorButton,
-							color === tag.color && style.tagColorButtonActive,
-						)}
-						style={{ background: color }}
-						title={color}
-						aria-label={`Tag color ${color}`}
-						onClick={() =>
-							select.messageHandler.sendEvent({
-								type: MessageType.UpdateTag,
-								id: tag.id,
-								color,
-							})
-						}
-					/>
-				))}
-			</div>
-		</div>
+			</dd>
+			<dt>Color</dt>
+			<dd>
+				<div className={style.tagColorSwatches}>
+					{TagColorChoices.map(color => (
+						<button
+							key={color}
+							type="button"
+							className={clsx(
+								style.tagColorButton,
+								color === TagTransparentColor && style.tagColorButtonTransparent,
+								color === activeColor && style.tagColorButtonActive,
+							)}
+							style={color === TagTransparentColor ? undefined : { background: color }}
+							title={color === TagTransparentColor ? "No color" : color}
+							aria-label={`Tag color ${color}`}
+							onClick={() => {
+								if (color !== activeColor) {
+									commit({ color });
+								}
+							}}
+						/>
+					))}
+				</div>
+			</dd>
+		</dl>
 	);
 };
 
