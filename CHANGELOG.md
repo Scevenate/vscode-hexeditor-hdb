@@ -1,3 +1,7 @@
+## v1.11.3
+
+Updated README. Yeah that's all it's about. bite me!
+
 ## v1.11.2
 
 Fixed caption input collapsing to 0 width and changed the tag editor's layout.
